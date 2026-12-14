@@ -1,0 +1,8 @@
+Flask==3.0.3
+pandas==2.2.2
+openpyxl==3.1.2
+reportlab==4.1.0
+arabic-reshaper==3.0.0
+python-bidi==0.4.2
+pywebview==5.1
+pyinstaller==6.6.0
