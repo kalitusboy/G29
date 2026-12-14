@@ -22,6 +22,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Ensure web/index.html exists
+        run: |
+          if (-not (Test-Path "src/web/index.html")) {
+            python tools/patch_html.py
+          }
+
       - name: Build EXE
         run: |
           cd src
@@ -30,12 +36,15 @@ jobs:
             --icon "ressources/icon.ico" `
             --add-data "web;web" `
             --add-data "ressources;ressources" `
-            --hidden-import=webview `
+            --collect-all numpy `
+            --collect-all pandas `
+            --collect-all openpyxl `
+            --collect-all reportlab `
+            --collect-all arabic_reshaper `
+            --collect-all webview `
             --hidden-import=webview.platforms.winforms `
             --hidden-import=webview.platforms.edgechromium `
             --hidden-import=bidi `
-            --collect-all reportlab `
-            --collect-all arabic_reshaper `
             main.py
 
       - name: Install Inno Setup
