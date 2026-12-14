@@ -14,6 +14,14 @@ logging.basicConfig(
 log = logging.getLogger(__name__)
 
 
+def base_dir():
+    """المسار الحقيقي للموارد (سواء من المصدر أو من exe)."""
+    if getattr(sys, 'frozen', False):
+        # مُجمَّع بـ PyInstaller
+        return sys._MEIPASS
+    return os.path.abspath(os.path.dirname(__file__))
+
+
 def find_free_port(start=5789, tries=20):
     for port in range(start, start + tries):
         try:
@@ -69,18 +77,38 @@ def try_chrome_app(url):
     return False
 
 
-def main():
-    log.info("=" * 50); log.info("Starting G29 Pro")
+def show_error(title, message):
+    """عرض رسالة خطأ (messagebox أو console)."""
+    try:
+        import tkinter.messagebox as mb
+        mb.showerror(title, message)
+    except Exception:
+        print(f"ERROR [{title}]: {message}")
 
-    for f in ['web/index.html', 'ressources/page1.png', 'ressources/page2.png']:
-        if not os.path.exists(f):
-            log.error(f"Missing file: {f}")
-            try:
-                import tkinter.messagebox as mb
-                mb.showerror("ملف مفقود", f"لم أجد: {f}")
-            except Exception:
-                print(f"ERROR: missing {f}")
-            return 1
+
+def main():
+    log.info("=" * 50)
+    log.info("Starting G29 Pro")
+
+    # ═══ فحص الملفات بالمسار الصحيح (BASE_DIR وليس CWD) ═══
+    bdir = base_dir()
+    log.info(f"BASE_DIR: {bdir}")
+
+    required_files = ['web/index.html', 'ressources/page1.png', 'ressources/page2.png']
+    missing = []
+    for f in required_files:
+        full = os.path.join(bdir, f)
+        exists = os.path.exists(full)
+        log.info(f"  {'✓' if exists else '✗'} {full}")
+        if not exists:
+            missing.append(f)
+
+    if missing:
+        msg = "الملفات التالية مفقودة:\n" + "\n".join(f"  • {m}" for m in missing)
+        msg += f"\n\nالمجلد: {bdir}"
+        log.error(f"MISSING FILES: {missing}")
+        show_error("ملف مفقود", msg)
+        return 1
 
     from server import create_app
     app = create_app()
@@ -96,12 +124,17 @@ def main():
 
     if not wait_server(url):
         log.error("Server timeout")
-        try:
-            import tkinter.messagebox as mb
-            mb.showerror("خطأ", f"لم يبدأ الخادم.\n{APP_DIR}\\app.log")
-        except Exception:
-            pass
+        show_error("خطأ", f"لم يبدأ الخادم الداخلي.\n{APP_DIR}\\app.log")
         return 1
+
+    # ═══ اختبار سريع لـ index.html ═══
+    try:
+        with urllib.request.urlopen(url, timeout=3) as r:
+            body = r.read(200).decode('utf-8', errors='ignore')
+            if '<html' not in body.lower() and '<!doctype' not in body.lower():
+                log.warning(f"Unexpected response from /: {body[:100]}")
+    except Exception as e:
+        log.warning(f"Index check failed: {e}")
 
     if try_pywebview(url):
         return 0
